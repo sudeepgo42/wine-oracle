@@ -1193,6 +1193,16 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.25); }
   // --- Auth ---
   let currentUser = null;
 
+  // The API functions only answer callers with a valid session.
+  async function postApi(path, payload) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (supabaseClient) {
+      const { data } = await supabaseClient.auth.getSession();
+      if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
+    }
+    return fetch(path, { method: 'POST', headers, body: JSON.stringify(payload) });
+  }
+
   function isMagicLinkRedirect() {
     return window.location.hash.includes('access_token') || window.location.hash.includes('type=magiclink');
   }
@@ -2094,11 +2104,7 @@ For "confidence", use an integer 1-4 where 4 is certain, 3 is fairly sure, 2 is 
     document.getElementById('results').classList.remove('show');
 
     try {
-      const res = await fetch('/api/sommelier', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: userContent }),
-      });
+      const res = await postApi('/api/sommelier', { content: userContent });
 
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
@@ -2413,11 +2419,7 @@ Respond ONLY with a valid JSON object. No markdown, no code fences, no preamble:
     }
 
     try {
-      const res = await fetch('/api/sommelier', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: userContent }),
-      });
+      const res = await postApi('/api/sommelier', { content: userContent });
 
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
@@ -2690,29 +2692,7 @@ Respond ONLY with a valid JSON object. No markdown, no code fences, no preamble:
     try {
       const query = `${wine.name}${wine.region ? ' ' + wine.region : ''}`;
 
-      const res = await fetch('/api/critic', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          messages: [{
-            role: 'user',
-            content: `Search the web for published critic reviews or ratings of this specific wine: "${query}". Check sources like Halliday Wine Companion, Wine Spectator, Decanter, James Suckling, Vivino, and similar.
-
-Respond ONLY with valid JSON, no markdown, no preamble:
-{
-  "found": true or false,
-  "summary": "One to two sentences paraphrasing what critics say, in your own words, no direct quotes over a few words",
-  "score": "e.g. '94 points' or '4.2/5' if a specific score exists, otherwise null",
-  "source": "Name of the publication or site the info came from",
-  "source_url": "URL if available, otherwise null"
-}
-
-If nothing credible is found for this exact wine, set found to false and leave other fields null.`
-          }],
-        }),
-      });
+      const res = await postApi('/api/critic', { wine: query.slice(0, 300) });
 
       if (!res.ok) throw new Error('lookup failed');
 
