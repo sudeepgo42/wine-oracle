@@ -15,8 +15,10 @@ export default async function handler(req, res) {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
-        max_tokens: 4000,
+        model: 'claude-sonnet-5-6',
+        // Includes the model's thinking tokens, so keep well above the reply length.
+        max_tokens: 16000,
+        output_config: { effort: 'low' },
         messages: [{ role: 'user', content }],
       }),
     });
